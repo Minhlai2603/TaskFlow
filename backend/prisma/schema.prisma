@@ -1,53 +1,49 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
 enum Role {
-  ADMIN
-  MANAGER
-  MEMBER
+  Admin
+  Manager
+  Member
 }
 
 enum TaskStatus {
-  TODO
-  IN_PROGRESS
-  IN_REVIEW
-  DONE
+  ToDo
+  InProgress
+  InReview
+  Done
 }
 
 enum TaskPriority {
-  LOW
-  MEDIUM
-  HIGH
-  URGENT
+  Low
+  Medium
+  High
+  Urgent
 }
 
 enum NotificationType {
-  TASK_ASSIGNED
-  TASK_COMMENT
-  TASK_DUE_SOON
-  MENTION
-  INVITE_ACCEPTED
+  TaskAssigned
+  TaskComment
+  TaskDueSoon
+  Mention
+  InviteAccepted
 }
 
 enum ActivityAction {
-  CREATED
-  UPDATED
-  STATUS_CHANGED
-  ASSIGNED
-  COMMENTED
-  DELETED
-  RESTORED
+  Created
+  Updated
+  StatusChanged
+  Assigned
+  Commented
+  Deleted
+  Restored
 }
 
 // ─── Models ───────────────────────────────────────────────────────────────────
@@ -75,6 +71,7 @@ model User {
   failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
   lockedUntil         DateTime? @map("locked_until")
 
+  @@index([name])
   @@map("users")
 }
 
@@ -93,6 +90,7 @@ model Workspace {
   tasks    Task[]
   invites  InviteToken[]
 
+  @@index([createdBy])
   @@map("workspaces")
 }
 
@@ -100,7 +98,7 @@ model WorkspaceMember {
   id          String   @id @default(cuid())
   workspaceId String   @map("workspace_id")
   userId      String   @map("user_id")
-  role        Role     @default(MEMBER)
+  role        Role     @default(Member)
   joinedAt    DateTime @default(now()) @map("joined_at")
 
   // Relations
@@ -108,6 +106,7 @@ model WorkspaceMember {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, userId])
+  @@index([userId])
   @@map("workspace_members")
 }
 
@@ -125,6 +124,7 @@ model Project {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   tasks     Task[]
 
+  @@index([workspaceId])
   @@map("projects")
 }
 
@@ -134,10 +134,10 @@ model Task {
   projectId   String       @map("project_id")
   title       String       @db.VarChar(200)
   description String?      @db.VarChar(5000)
-  status      TaskStatus   @default(TODO)
-  priority    TaskPriority @default(MEDIUM)
+  status      TaskStatus   @default(ToDo)
+  priority    TaskPriority @default(Medium)
   assigneeId  String?      @map("assignee_id")
-  createdById String       @map("created_by_id")
+  createdById String       @map("created_by")
   dueDate     DateTime?    @map("due_date")
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
@@ -154,6 +154,8 @@ model Task {
   @@index([workspaceId, deletedAt])
   @@index([assigneeId, deletedAt])
   @@index([projectId, deletedAt])
+  @@index([createdById])
+  @@index([title])
   @@map("tasks")
 }
 
@@ -170,6 +172,7 @@ model Comment {
   user User @relation(fields: [userId], references: [id])
 
   @@index([taskId])
+  @@index([userId])
   @@map("comments")
 }
 
@@ -177,7 +180,7 @@ model ActivityLog {
   id           String         @id @default(cuid())
   taskId       String         @map("task_id")
   userId       String         @map("user_id")
-  action       ActivityAction
+  actionType   ActivityAction @map("action_type")
   fieldChanged String?        @map("field_changed")
   oldValue     String?        @map("old_value")
   newValue     String?        @map("new_value")
@@ -188,6 +191,7 @@ model ActivityLog {
   user User @relation(fields: [userId], references: [id])
 
   @@index([taskId])
+  @@index([userId])
   @@map("activity_logs")
 }
 
@@ -204,6 +208,7 @@ model Notification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+  @@index([referenceId])
   @@map("notifications")
 }
 
@@ -213,16 +218,16 @@ model InviteToken {
   email       String
   token       String    @unique
   invitedById String    @map("invited_by_id")
-  role        Role      @default(MEMBER)
+  role        Role      @default(Member)
   expiresAt   DateTime  @map("expires_at")
   acceptedAt  DateTime? @map("accepted_at")
   createdAt   DateTime  @default(now()) @map("created_at")
 
   // Relations
-  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  invitedBy  User      @relation(fields: [invitedById], references: [id])
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy User      @relation(fields: [invitedById], references: [id])
 
-  @@index([token])
   @@index([workspaceId, email])
+  @@index([invitedById])
   @@map("invite_tokens")
 }
