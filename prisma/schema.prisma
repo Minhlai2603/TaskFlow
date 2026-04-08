@@ -1,0 +1,178 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Users
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String
+  password        String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  workspaceMembers WorkspaceMember[]
+  tasks            Task[]
+  comments         Comment[]
+  activities       Activity[]
+  notifications    Notification[]
+  
+  @@index([email])
+}
+
+// Workspaces
+model Workspace {
+  id              String    @id @default(cuid())
+  name            String
+  description     String?
+  createdBy       String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  members         WorkspaceMember[]
+  projects        Project[]
+  
+  @@index([createdBy])
+}
+
+// Workspace Members
+enum UserRole {
+  ADMIN
+  MANAGER
+  MEMBER
+}
+
+model WorkspaceMember {
+  id              String    @id @default(cuid())
+  userId          String
+  workspaceId     String
+  role            UserRole  @default(MEMBER)
+  joinedAt        DateTime  @default(now())
+  
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+// Projects
+model Project {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  name            String
+  description     String?
+  color           String?   @default("#3B82F6")
+  archived        Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tasks           Task[]
+  
+  @@index([workspaceId])
+}
+
+// Tasks
+enum TaskStatus {
+  TO_DO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Task {
+  id              String    @id @default(cuid())
+  projectId       String
+  title           String    @db.VarChar(200)
+  description     String?   @db.Text
+  assigneeId      String?
+  status          TaskStatus @default(TO_DO)
+  priority        TaskPriority @default(MEDIUM)
+  dueDate         DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime? // Soft delete
+  
+  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee        User?     @relation(fields: [assigneeId], references: [id])
+  comments        Comment[]
+  activities      Activity[]
+  
+  @@index([projectId])
+  @@index([assigneeId])
+  @@index([status])
+  @@index([deletedAt])
+}
+
+// Comments
+model Comment {
+  id              String    @id @default(cuid())
+  taskId          String
+  authorId        String
+  content         String    @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  task            Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author          User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  
+  @@index([taskId])
+  @@index([authorId])
+}
+
+// Activity Log
+model Activity {
+  id              String    @id @default(cuid())
+  taskId          String
+  userId          String
+  action          String    // "created", "updated_status", "assigned", etc.
+  oldValue        String?   @db.Text
+  newValue        String?   @db.Text
+  createdAt       DateTime  @default(now())
+  
+  task            Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([taskId])
+  @@index([userId])
+}
+
+// Notifications
+enum NotificationType {
+  TASK_ASSIGNED
+  TASK_DEADLINE
+  TASK_COMMENT
+  STATUS_CHANGED
+}
+
+model Notification {
+  id              String    @id @default(cuid())
+  userId          String
+  type            NotificationType
+  taskId          String?
+  message         String    @db.Text
+  read            Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([read])
+}

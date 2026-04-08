@@ -1,0 +1,10 @@
+import { Router } from "express";
+export const taskRouter = Router();
+taskRouter.get("/", (_req, res) => { res.status(501).json({ success: false, error: "Not implemented yet" }); });
+taskRouter.post("/", (_req, res) => { res.status(501).json({ success: false, error: "Not implemented yet" }); });
+taskRouter.get("/my-tasks", (_req, res) => { res.status(501).json({ success: false, error: "Not implemented yet" }); });
+taskRouter.get("/:taskId", (_req, res) => { res.status(501).json({ success: false, error: "Not implemented yet" }); });
+taskRouter.patch("/:taskId", (_req, res) => { res.status(501).json({ success: false, error: "Not implemented yet" }); });
+taskRouter.patch("/:taskId/update-status", (_req, res) => { res.status(501).json({ success: false, error: "Not implemented yet" }); });
+taskRouter.delete("/:taskId", (_req, res) => { res.status(501).json({ success: false, error: "Not implemented yet" }); });
+taskRouter.post("/:taskId/restore", (_req, res) => { res.status(501).json({ success: false, error: "Not implemented yet" }); });
