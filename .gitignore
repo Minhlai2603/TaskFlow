@@ -7,3 +7,9 @@ node_modules/
 .DS_Store
 coverage/
 dist/
+backend/.env
+backend/node_modules
+backend/prisma/migrations
+backend/.gitignore
+.agents/
+skills-lock.json
