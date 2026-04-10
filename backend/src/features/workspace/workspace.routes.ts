@@ -1,31 +1,51 @@
-import { Router, Request, Response } from "express";
+import { Router } from "express";
+import { Role } from "@prisma/client";
+import { authMiddleware } from "../../middleware/auth.middleware";
+import { validate } from "../../middleware/validate.middleware";
+import { checkWorkspaceRole } from "../../middleware/role.middleware";
+import { WorkspaceController } from "./workspace.controller";
+import {
+  CreateWorkspaceSchema,
+  UpdateWorkspaceSchema,
+  InviteMemberSchema,
+  UpdateMemberRoleSchema,
+  BulkInviteMemberSchema,
+  AcceptInviteSchema,
+  BulkRemoveMemberSchema
+} from "./workspace.schema";
 
 export const workspaceRouter = Router();
 
-workspaceRouter.get("/", (_req: Request, res: Response) => { 
-  res.status(501).json({ success: false, error: "Not implemented yet" }); 
-});
+// ─── Public Routes (No Auth for checking/accepting tokens, though accept might need auth depending on requirements)
+// PRD says Invitations acceptance is public, but user needs to be logged in to actually JOIN.
+// I'll put tokens check as public, accept/reject as auth.
+workspaceRouter.get("/invitations/:token", WorkspaceController.checkInviteToken);
 
-workspaceRouter.post("/", (_req: Request, res: Response) => { 
-  res.status(501).json({ success: false, error: "Not implemented yet" }); 
-});
+// ─── Workspace Management (Auth Required) ──────────────────────────────────
+workspaceRouter.use(authMiddleware);
 
-workspaceRouter.get("/:workspaceId", (_req: Request, res: Response) => { 
-  res.status(501).json({ success: false, error: "Not implemented yet" }); 
-});
+workspaceRouter.get("/", WorkspaceController.listWorkspaces);
+workspaceRouter.post("/", validate(CreateWorkspaceSchema), WorkspaceController.createWorkspace);
 
-workspaceRouter.post("/:workspaceId/invite", (_req: Request, res: Response) => { 
-  res.status(501).json({ success: false, error: "Not implemented yet" }); 
-});
+workspaceRouter.get("/:workspaceId", checkWorkspaceRole([]), WorkspaceController.getWorkspaceDetail);
+workspaceRouter.put("/:workspaceId", checkWorkspaceRole([Role.Admin]), validate(UpdateWorkspaceSchema), WorkspaceController.updateWorkspace);
+workspaceRouter.delete("/:workspaceId", checkWorkspaceRole([Role.Admin]), WorkspaceController.deleteWorkspace);
 
-workspaceRouter.get("/:workspaceId/members", (_req: Request, res: Response) => { 
-  res.status(501).json({ success: false, error: "Not implemented yet" }); 
-});
+// ─── Member Management ─────────────────────────────────────────────────────
+workspaceRouter.get("/:workspaceId/members", checkWorkspaceRole([]), WorkspaceController.listMembers);
+workspaceRouter.get("/:workspaceId/members/me", checkWorkspaceRole([]), WorkspaceController.getMemberMe);
+workspaceRouter.get("/:workspaceId/members/:memberId", checkWorkspaceRole([Role.Admin, Role.Manager]), WorkspaceController.getMemberDetail);
+workspaceRouter.patch("/:workspaceId/members/:memberId", checkWorkspaceRole([Role.Admin]), validate(UpdateMemberRoleSchema), WorkspaceController.updateMemberRole);
+workspaceRouter.delete("/:workspaceId/members/bulk", checkWorkspaceRole([Role.Admin]), validate(BulkRemoveMemberSchema), WorkspaceController.bulkRemoveMembers);
+workspaceRouter.delete("/:workspaceId/members/:memberId", checkWorkspaceRole([Role.Admin]), WorkspaceController.removeMember);
 
-workspaceRouter.patch("/:workspaceId/members/:userId", (_req: Request, res: Response) => { 
-  res.status(501).json({ success: false, error: "Not implemented yet" }); 
-});
+// ─── Invitation Management ──────────────────────────────────────────────────
+workspaceRouter.get("/:workspaceId/invitations", checkWorkspaceRole([Role.Admin]), WorkspaceController.listInvitations);
+workspaceRouter.post("/:workspaceId/invitations", checkWorkspaceRole([Role.Admin]), validate(InviteMemberSchema), WorkspaceController.inviteMember);
+workspaceRouter.post("/:workspaceId/invitations/bulk", checkWorkspaceRole([Role.Admin]), validate(BulkInviteMemberSchema), WorkspaceController.bulkInviteMembers);
+workspaceRouter.delete("/:workspaceId/invitations/:invId", checkWorkspaceRole([Role.Admin]), WorkspaceController.cancelInvitation);
+workspaceRouter.post("/:workspaceId/invitations/:invId/resend", checkWorkspaceRole([Role.Admin]), WorkspaceController.resendInvitation);
 
-workspaceRouter.delete("/:workspaceId/members/:userId", (_req: Request, res: Response) => { 
-  res.status(501).json({ success: false, error: "Not implemented yet" }); 
-});
+// Invitation Handling (Needs user to be logged in to assign to that user)
+workspaceRouter.post("/invitations/:token/accept", WorkspaceController.acceptInvite);
+workspaceRouter.post("/invitations/:token/reject", WorkspaceController.rejectInvite);

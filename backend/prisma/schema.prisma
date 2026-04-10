@@ -79,7 +79,6 @@ model User {
 model Workspace {
   id        String   @id @default(cuid())
   name      String
-  slug      String   @unique
   createdBy String   @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
