@@ -1,7 +1,26 @@
-import { Router, Request, Response } from "express";
+import { Router } from "express";
+import { ProjectController } from "./project.controller";
+import { authMiddleware } from "../../middleware/auth.middleware";
+import { checkWorkspaceRole } from "../../middleware/role.middleware";
+import { Role } from "@prisma/client";
 
 export const projectRouter = Router();
 
-projectRouter.get("/", (_req: Request, res: Response) => {
-    res.status(501).json({ success: false, error: "Not implemented yet" });
-});
+// All project routes require authentication
+projectRouter.use(authMiddleware);
+
+// List projects in a workspace (All members)
+projectRouter.get("/:workspaceId", checkWorkspaceRole([]), ProjectController.listProjects);
+
+// Create project (Admin & Manager only)
+projectRouter.post("/:workspaceId", checkWorkspaceRole([Role.Admin, Role.Manager]), ProjectController.createProject);
+
+// Update project (Admin & Manager only)
+// Note: We include workspaceId in the path to leverage checkWorkspaceRole middleware
+projectRouter.patch("/:workspaceId/:projectId", checkWorkspaceRole([Role.Admin, Role.Manager]), ProjectController.updateProject);
+
+// Delete project (Admin & Manager only)
+projectRouter.delete("/:workspaceId/:projectId", checkWorkspaceRole([Role.Admin, Role.Manager]), ProjectController.deleteProject);
+
+// Archive project (Admin & Manager only)
+projectRouter.post("/:workspaceId/:projectId/archive", checkWorkspaceRole([Role.Admin, Role.Manager]), ProjectController.archiveProject);
