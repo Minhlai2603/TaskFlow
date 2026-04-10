@@ -71,7 +71,7 @@ export class AuthController {
    */
   static async me(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId;
+      const userId = req.user?.id;
       if (!userId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }

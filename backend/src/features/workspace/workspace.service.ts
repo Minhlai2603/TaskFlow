@@ -330,14 +330,26 @@ export class WorkspaceService {
     const invite = await this.checkInviteToken(token);
 
     return await prisma.$transaction(async (tx) => {
-      // Create member
-      const member = await tx.workspaceMember.create({
-        data: {
-          workspaceId: invite.workspaceId,
-          userId,
-          role: invite.role,
+      // Check if already a member
+      let member = await tx.workspaceMember.findUnique({
+        where: {
+          workspaceId_userId: {
+            workspaceId: invite.workspaceId,
+            userId,
+          },
         },
       });
+
+      if (!member) {
+        // Create member
+        member = await tx.workspaceMember.create({
+          data: {
+            workspaceId: invite.workspaceId,
+            userId,
+            role: invite.role,
+          },
+        });
+      }
 
       // Mark invite as accepted
       await tx.inviteToken.update({
@@ -369,6 +381,15 @@ export class WorkspaceService {
 
     return await prisma.inviteToken.delete({
       where: { token },
+    });
+  }
+
+  // ─── Project Management ─────────────────────────────────────────────────────
+
+  static async listProjects(workspaceId: string) {
+    return await prisma.project.findMany({
+      where: { workspaceId },
+      orderBy: { createdAt: "desc" },
     });
   }
 }

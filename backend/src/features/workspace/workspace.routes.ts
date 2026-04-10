@@ -49,3 +49,6 @@ workspaceRouter.post("/:workspaceId/invitations/:invId/resend", checkWorkspaceRo
 // Invitation Handling (Needs user to be logged in to assign to that user)
 workspaceRouter.post("/invitations/:token/accept", WorkspaceController.acceptInvite);
 workspaceRouter.post("/invitations/:token/reject", WorkspaceController.rejectInvite);
+
+// ─── Project Management ─────────────────────────────────────────────────────
+workspaceRouter.get("/:workspaceId/projects", checkWorkspaceRole([]), WorkspaceController.listProjects);

@@ -178,4 +178,15 @@ export class WorkspaceController {
       res.status(400).json({ success: false, error: error.message });
     }
   }
+
+  // ─── Project Management ─────────────────────────────────────────────────────
+
+  static async listProjects(req: Request, res: Response) {
+    try {
+      const result = await WorkspaceService.listProjects(req.params.workspaceId as string);
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  }
 }
