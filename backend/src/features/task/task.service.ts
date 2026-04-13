@@ -129,7 +129,7 @@ export class TaskService {
     const isManager = member.role === Role.Manager || member.role === Role.Admin;
     const isCreator = task.createdById === userId;
     const isAssignee = task.assigneeId === userId;
-    
+
     if (!isManager && !isCreator && !isAssignee) {
       throw new Error("Chỉ người tạo, người được giao, hoặc Quản lý mới có quyền chỉnh sửa");
     }
@@ -165,7 +165,7 @@ export class TaskService {
           // Convert values to string for storage
           const fmtOld = oldVal instanceof Date ? oldVal.toISOString() : String(oldVal ?? "");
           const fmtNew = newVal instanceof Date ? newVal.toISOString() : String(newVal ?? "");
-          
+
           logs.push({
             taskId,
             userId,
@@ -292,17 +292,17 @@ export class TaskService {
     const tasks = await prisma.task.findMany({
       where: { projectId, deletedAt: null },
       include: {
-        assignee: { 
-          select: { 
-            id: true, 
-            name: true, 
-            email: true, 
+        assignee: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
             avatarUrl: true,
             workspaceMembers: {
               where: { workspaceId: project.workspaceId },
               select: { id: true }
             }
-          } 
+          }
         },
       },
       orderBy: { createdAt: "desc" },

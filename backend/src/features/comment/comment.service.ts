@@ -106,21 +106,26 @@ export class CommentService {
 
   private static async handleNotifications(comment: any, task: any, commenterId: string) {
     const { content, taskId, user } = comment;
-    
+
     // 3.1 Mention logic: find @names
-    // Simple regex for @name. In a real app, this should be more robust.
-    const mentionRegex = /@(\w+)/g;
+    // Use Unicode-aware regex to support Vietnamese characters
+    const mentionRegex = /@([\p{L}0-9_]+)/gu;
     const matches = content.matchAll(mentionRegex);
-    const mentionedNames = new Set<string>();
+    const mentionedFormattedNames = new Set<string>();
+    
     for (const match of matches) {
-      mentionedNames.add(match[1]);
+      // Replace uppercase/lowercase names separated by underscores back to spaces to match DB
+      const nameWithSpaces = match[1].replace(/_/g, ' ');
+      mentionedFormattedNames.add(nameWithSpaces);
     }
 
-    if (mentionedNames.size > 0) {
+    const notifiedUserIds = new Set<string>();
+
+    if (mentionedFormattedNames.size > 0) {
       // Find users in the same workspace with these names
       const mentionedUsers = await prisma.user.findMany({
         where: {
-          name: { in: Array.from(mentionedNames), mode: "insensitive" },
+          name: { in: Array.from(mentionedFormattedNames), mode: "insensitive" },
           workspaceMembers: {
             some: { workspaceId: task.workspaceId }
           }
@@ -130,6 +135,7 @@ export class CommentService {
 
       for (const mUser of mentionedUsers) {
         if (mUser.id !== commenterId) {
+          notifiedUserIds.add(mUser.id);
           await NotificationService.createNotification(
             mUser.id,
             NotificationType.Mention,
@@ -141,10 +147,7 @@ export class CommentService {
     }
 
     // 3.2 Notify Assignee if they are not the commenter and not already mentioned
-    if (task.assigneeId && task.assigneeId !== commenterId) {
-      // Avoid duplicate notification if already mentioned
-      // (Wait, mentionedNames usually isn't enough to check user ID, 
-      // but let's keep it simple: always notify assignee of comment if they are not the author)
+    if (task.assigneeId && task.assigneeId !== commenterId && !notifiedUserIds.has(task.assigneeId)) {
       await NotificationService.createNotification(
         task.assigneeId,
         NotificationType.TaskComment,

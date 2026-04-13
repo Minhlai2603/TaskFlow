@@ -8,7 +8,7 @@ export class TaskController {
     try {
       const data = createTaskSchema.parse(req.body);
       const userId = req.user!.id;
-      
+
       const task = await TaskService.createTask(userId, data);
       res.status(201).json({ success: true, data: task });
     } catch (error: any) {
@@ -24,7 +24,7 @@ export class TaskController {
     try {
       const id = req.params.id as string;
       const userId = req.user!.id;
-      
+
       const task = await TaskService.getTaskById(id, userId);
       if (!task) {
         res.status(404).json({ success: false, error: "Task không tồn tại" });
@@ -41,7 +41,7 @@ export class TaskController {
       const id = req.params.id as string;
       const data = updateTaskSchema.parse(req.body);
       const userId = req.user!.id;
-      
+
       const task = await TaskService.updateTask(id, userId, data);
       res.json({ success: true, data: task });
     } catch (error: any) {
@@ -57,7 +57,7 @@ export class TaskController {
     try {
       const id = req.params.id as string;
       const userId = req.user!.id;
-      
+
       await TaskService.deleteTask(id, userId);
       res.json({ success: true, data: { deleted: true } });
     } catch (error: any) {
@@ -69,7 +69,7 @@ export class TaskController {
     try {
       const projectId = req.params.projectId as string;
       const userId = req.user!.id;
-      
+
       const tasks = await TaskService.getProjectTasks(projectId, userId);
       res.json({ success: true, data: tasks });
     } catch (error: any) {
@@ -81,7 +81,7 @@ export class TaskController {
     try {
       const taskId = req.params.taskId as string;
       const userId = req.user!.id;
-      
+
       const activities = await TaskService.getTaskActivities(taskId, userId);
       res.json({ success: true, data: activities });
     } catch (error: any) {
