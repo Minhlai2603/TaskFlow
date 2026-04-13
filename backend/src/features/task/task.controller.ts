@@ -76,4 +76,16 @@ export class TaskController {
       res.status(403).json({ success: false, error: error.message });
     }
   }
+
+  static async getActivities(req: Request, res: Response) {
+    try {
+      const taskId = req.params.taskId as string;
+      const userId = req.user!.id;
+      
+      const activities = await TaskService.getTaskActivities(taskId, userId);
+      res.json({ success: true, data: activities });
+    } catch (error: any) {
+      res.status(403).json({ success: false, error: error.message });
+    }
+  }
 }

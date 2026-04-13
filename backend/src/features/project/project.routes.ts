@@ -28,3 +28,6 @@ projectRouter.delete("/:workspaceId/:projectId", checkWorkspaceRole([Role.Admin,
 
 // Archive project (Admin & Manager only)
 projectRouter.post("/:workspaceId/:projectId/archive", checkWorkspaceRole([Role.Admin, Role.Manager]), ProjectController.archiveProject);
+
+// Get project details (All members)
+projectRouter.get("/detail/:projectId", ProjectController.getProject);

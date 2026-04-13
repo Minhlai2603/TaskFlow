@@ -10,3 +10,4 @@ taskRouter.post("/", TaskController.createTask);
 taskRouter.get("/:id", TaskController.getTaskById);
 taskRouter.patch("/:id", TaskController.updateTask);
 taskRouter.delete("/:id", TaskController.deleteTask);
+taskRouter.get("/:taskId/activities", TaskController.getActivities);

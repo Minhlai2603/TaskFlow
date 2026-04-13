@@ -156,36 +156,59 @@ export class TaskService {
         },
       });
 
-      // Simple implementation of activity logs for status and assign changes
+      // Improved implementation of activity logs for all fields
       const logs = [];
-      if (data.status && data.status !== task.status) {
-        logs.push({
-          taskId,
-          userId,
-          actionType: ActivityAction.StatusChanged,
-          fieldChanged: "status",
-          oldValue: task.status,
-          newValue: data.status,
-        });
-      }
-      if (data.assigneeId !== undefined && data.assigneeId !== task.assigneeId) {
-        logs.push({
-          taskId,
-          userId,
-          actionType: ActivityAction.Assigned,
-          fieldChanged: "assigneeId",
-          oldValue: task.assigneeId,
-          newValue: data.assigneeId || "Unassigned",
-        });
-      }
-      // If we need to log everything we could add Updated action
-      if (logs.length === 0 && Object.keys(data).length > 0) {
+
+      // Helper to log changes
+      const logChange = (field: string, oldVal: any, newVal: any, action: ActivityAction = ActivityAction.Updated) => {
+        if (newVal !== undefined && newVal !== oldVal) {
+          // Convert values to string for storage
+          const fmtOld = oldVal instanceof Date ? oldVal.toISOString() : String(oldVal ?? "");
+          const fmtNew = newVal instanceof Date ? newVal.toISOString() : String(newVal ?? "");
+          
+          logs.push({
+            taskId,
+            userId,
+            actionType: action,
+            fieldChanged: field,
+            oldValue: fmtOld,
+            newValue: fmtNew,
+          });
+        }
+      };
+
+      logChange("status", task.status, data.status, ActivityAction.StatusChanged);
+      logChange("assigneeId", task.assigneeId, data.assigneeId, ActivityAction.Assigned);
+      logChange("title", task.title, data.title);
+      logChange("priority", task.priority, data.priority);
+
+      // Special handling for Description and DueDate (formatting)
+      if (data.description !== undefined && data.description !== task.description) {
         logs.push({
           taskId,
           userId,
           actionType: ActivityAction.Updated,
-          fieldChanged: "metadata",
+          fieldChanged: "description",
+          // Only show first 100 chars in oldValue/newValue if too long, 
+          // but PRD says "old -> new", so we try to provide meaningful summary
+          oldValue: task.description ? (task.description.substring(0, 100) + (task.description.length > 100 ? "..." : "")) : "",
+          newValue: data.description ? (data.description.substring(0, 100) + (data.description.length > 100 ? "..." : "")) : "",
         });
+      }
+
+      if (data.dueDate !== undefined) {
+        const oldDate = task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : "";
+        const newDate = data.dueDate ? new Date(data.dueDate).toISOString().split('T')[0] : "";
+        if (oldDate !== newDate) {
+          logs.push({
+            taskId,
+            userId,
+            actionType: ActivityAction.Updated,
+            fieldChanged: "dueDate",
+            oldValue: oldDate,
+            newValue: newDate,
+          });
+        }
       }
 
       if (logs.length > 0) {
@@ -295,5 +318,33 @@ export class TaskService {
     });
 
     return processedTasks;
+  }
+
+  static async getTaskActivities(taskId: string, userId: string) {
+    const task = await prisma.task.findUnique({
+      where: { id: taskId, deletedAt: null },
+      select: { workspaceId: true },
+    });
+    if (!task) throw new Error("Task không tồn tại");
+
+    // Check membership
+    const member = await prisma.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId: task.workspaceId, userId } },
+    });
+    if (!member) throw new Error("Bạn không có quyền truy cập vào hoạt động của task này");
+
+    return await prisma.activityLog.findMany({
+      where: { taskId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
   }
 }
