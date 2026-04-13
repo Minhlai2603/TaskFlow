@@ -1,5 +1,6 @@
 import { prisma } from "../../lib/prisma";
 import { NotificationType } from "@prisma/client";
+import { SocketService } from "./socket.service";
 
 export class NotificationService {
   static async createNotification(
@@ -8,7 +9,7 @@ export class NotificationService {
     message: string,
     referenceId?: string
   ) {
-    return await prisma.notification.create({
+    const notification = await prisma.notification.create({
       data: {
         userId,
         type,
@@ -16,12 +17,40 @@ export class NotificationService {
         referenceId,
       },
     });
+
+    // Push real-time notification
+    SocketService.emitNotification(userId, notification);
+
+    return notification;
   }
 
-  static async listNotifications(userId: string) {
-    return await prisma.notification.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
+  static async listNotifications(userId: string, page = 1, limit = 10) {
+    const skip = (page - 1) * limit;
+
+    const [notifications, total] = await Promise.all([
+      prisma.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+      }),
+      prisma.notification.count({ where: { userId } }),
+    ]);
+
+    return {
+      notifications,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  static async getUnreadCount(userId: string) {
+    return await prisma.notification.count({
+      where: { userId, readAt: null },
     });
   }
 

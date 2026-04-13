@@ -1,6 +1,7 @@
 import { prisma } from "../../lib/prisma";
 import { CreateTaskDto, UpdateTaskDto } from "./task.schema";
-import { Role, ActivityAction, TaskStatus } from "@prisma/client";
+import { Role, ActivityAction, TaskStatus, NotificationType } from "@prisma/client";
+import { NotificationService } from "../notification/notification.service";
 
 export class TaskService {
   /**
@@ -99,6 +100,16 @@ export class TaskService {
       return newTask;
     });
 
+    // Notify assignee if not the creator
+    if (task.assigneeId && task.assigneeId !== userId) {
+      await NotificationService.createNotification(
+        task.assigneeId,
+        NotificationType.TaskAssigned,
+        `Bạn được giao một task mới: "${task.title}"`,
+        task.id
+      );
+    }
+
     return task;
   }
 
@@ -196,6 +207,16 @@ export class TaskService {
 
     if (updatedTask.assigneeId && !assigneeIsMember) {
       updatedTask.assignee = null;
+    }
+
+    // Notify new assignee if changed
+    if (data.assigneeId && data.assigneeId !== task.assigneeId && data.assigneeId !== userId) {
+      await NotificationService.createNotification(
+        data.assigneeId,
+        NotificationType.TaskAssigned,
+        `Bạn đã được giao task: "${updatedTask.title}"`,
+        updatedTask.id
+      );
     }
 
     return updatedTask;
