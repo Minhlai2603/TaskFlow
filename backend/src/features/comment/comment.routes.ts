@@ -1,7 +1,9 @@
-﻿import { Router, Request, Response } from "express";
+import { Router } from "express";
+import { CommentController } from "./comment.controller";
+import { authMiddleware } from "../../middleware/auth.middleware";
 
 export const commentRouter = Router();
 
-commentRouter.get("/", (_req: Request, res: Response) => { 
-  res.status(501).json({ success: false, error: "Not implemented yet" }); 
-});
+// Routes are mounted relative to /api/comments in routes.ts
+commentRouter.get("/:taskId", authMiddleware, CommentController.getTaskComments);
+commentRouter.post("/:taskId", authMiddleware, CommentController.createComment);
