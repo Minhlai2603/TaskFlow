@@ -5,7 +5,7 @@ import { createProjectSchema, updateProjectSchema } from "./project.schema";
 export class ProjectController {
   static async createProject(req: Request, res: Response) {
     try {
-      const { workspaceId } = req.params;
+      const { workspaceId } = req.params as { workspaceId: string };
       const validatedData = createProjectSchema.parse(req.body);
 
       const project = await ProjectService.createProject(workspaceId, validatedData);
@@ -17,7 +17,7 @@ export class ProjectController {
 
   static async listProjects(req: Request, res: Response) {
     try {
-      const { workspaceId } = req.params;
+      const { workspaceId } = req.params as { workspaceId: string };
       const projects = await ProjectService.listProjects(workspaceId);
       res.json({ success: true, data: projects });
     } catch (error: any) {
@@ -27,7 +27,7 @@ export class ProjectController {
 
   static async updateProject(req: Request, res: Response) {
     try {
-      const { projectId } = req.params;
+      const { projectId } = req.params as { projectId: string };
       const validatedData = updateProjectSchema.parse(req.body);
 
       const project = await ProjectService.updateProject(projectId, validatedData);
@@ -39,7 +39,7 @@ export class ProjectController {
 
   static async deleteProject(req: Request, res: Response) {
     try {
-      const { projectId } = req.params;
+      const { projectId } = req.params as { projectId: string };
       await ProjectService.deleteProject(projectId);
       res.json({ success: true, data: { message: "Đã xóa project thành công" } });
     } catch (error: any) {
@@ -49,7 +49,7 @@ export class ProjectController {
 
   static async archiveProject(req: Request, res: Response) {
     try {
-      const { projectId } = req.params;
+      const { projectId } = req.params as { projectId: string };
       const project = await ProjectService.archiveProject(projectId);
       res.json({ success: true, data: project });
     } catch (error: any) {

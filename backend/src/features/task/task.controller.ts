@@ -1,0 +1,79 @@
+import { Request, Response } from "express";
+import { TaskService } from "./task.service";
+import { createTaskSchema, updateTaskSchema } from "./task.schema";
+import { ZodError } from "zod";
+
+export class TaskController {
+  static async createTask(req: Request, res: Response) {
+    try {
+      const data = createTaskSchema.parse(req.body);
+      const userId = req.user!.id;
+      
+      const task = await TaskService.createTask(userId, data);
+      res.status(201).json({ success: true, data: task });
+    } catch (error: any) {
+      if (error instanceof ZodError) {
+        res.status(400).json({ success: false, error: error.issues[0].message });
+      } else {
+        res.status(400).json({ success: false, error: error.message });
+      }
+    }
+  }
+
+  static async getTaskById(req: Request, res: Response) {
+    try {
+      const id = req.params.id as string;
+      const userId = req.user!.id;
+      
+      const task = await TaskService.getTaskById(id, userId);
+      if (!task) {
+        res.status(404).json({ success: false, error: "Task không tồn tại" });
+        return;
+      }
+      res.json({ success: true, data: task });
+    } catch (error: any) {
+      res.status(403).json({ success: false, error: error.message });
+    }
+  }
+
+  static async updateTask(req: Request, res: Response) {
+    try {
+      const id = req.params.id as string;
+      const data = updateTaskSchema.parse(req.body);
+      const userId = req.user!.id;
+      
+      const task = await TaskService.updateTask(id, userId, data);
+      res.json({ success: true, data: task });
+    } catch (error: any) {
+      if (error instanceof ZodError) {
+        res.status(400).json({ success: false, error: error.issues[0].message });
+      } else {
+        res.status(400).json({ success: false, error: error.message });
+      }
+    }
+  }
+
+  static async deleteTask(req: Request, res: Response) {
+    try {
+      const id = req.params.id as string;
+      const userId = req.user!.id;
+      
+      await TaskService.deleteTask(id, userId);
+      res.json({ success: true, data: { deleted: true } });
+    } catch (error: any) {
+      res.status(400).json({ success: false, error: error.message });
+    }
+  }
+
+  static async getProjectTasks(req: Request, res: Response) {
+    try {
+      const projectId = req.params.projectId as string;
+      const userId = req.user!.id;
+      
+      const tasks = await TaskService.getProjectTasks(projectId, userId);
+      res.json({ success: true, data: tasks });
+    } catch (error: any) {
+      res.status(403).json({ success: false, error: error.message });
+    }
+  }
+}

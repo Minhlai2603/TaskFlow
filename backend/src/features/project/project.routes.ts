@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { ProjectController } from "./project.controller";
+import { TaskController } from "../task/task.controller";
 import { authMiddleware } from "../../middleware/auth.middleware";
 import { checkWorkspaceRole } from "../../middleware/role.middleware";
 import { Role } from "@prisma/client";
@@ -8,6 +9,9 @@ export const projectRouter = Router();
 
 // All project routes require authentication
 projectRouter.use(authMiddleware);
+
+// Get all tasks for a project
+projectRouter.get("/:projectId/tasks", TaskController.getProjectTasks);
 
 // List projects in a workspace (All members)
 projectRouter.get("/:workspaceId", checkWorkspaceRole([]), ProjectController.listProjects);

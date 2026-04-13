@@ -1,7 +1,12 @@
-﻿import { Router, Request, Response } from "express";
+import { Router } from "express";
+import { TaskController } from "./task.controller";
+import { authMiddleware } from "../../middleware/auth.middleware";
 
 export const taskRouter = Router();
 
-taskRouter.get("/", (_req: Request, res: Response) => { 
-  res.status(501).json({ success: false, error: "Not implemented yet" }); 
-});
+taskRouter.use(authMiddleware);
+
+taskRouter.post("/", TaskController.createTask);
+taskRouter.get("/:id", TaskController.getTaskById);
+taskRouter.patch("/:id", TaskController.updateTask);
+taskRouter.delete("/:id", TaskController.deleteTask);

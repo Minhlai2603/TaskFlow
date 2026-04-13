@@ -1,0 +1,278 @@
+import { prisma } from "../../lib/prisma";
+import { CreateTaskDto, UpdateTaskDto } from "./task.schema";
+import { Role, ActivityAction, TaskStatus } from "@prisma/client";
+
+export class TaskService {
+  /**
+   * Retrieves a task by ID. Will return null if task is soft-deleted.
+   */
+  static async getTaskById(taskId: string, userId: string) {
+    const task = await prisma.task.findUnique({
+      where: { id: taskId, deletedAt: null },
+      include: {
+        assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        project: { select: { id: true, name: true, workspaceId: true } },
+      },
+    });
+
+    if (!task) return null;
+
+    // Check if user is member of the workspace
+    const member = await prisma.workspaceMember.findUnique({
+      where: {
+        workspaceId_userId: {
+          workspaceId: task.workspaceId,
+          userId,
+        },
+      },
+    });
+
+    if (!member) {
+      throw new Error("Không có quyền truy cập");
+    }
+
+    // Check if assignee is still a member
+    const assigneeIsMember = await prisma.workspaceMember.findUnique({
+      where: {
+        workspaceId_userId: {
+          workspaceId: task.workspaceId,
+          userId: task.assigneeId || "",
+        },
+      },
+    });
+
+    if (task.assigneeId && !assigneeIsMember) {
+      task.assignee = null;
+    }
+
+    return task;
+  }
+
+  static async createTask(userId: string, data: CreateTaskDto) {
+    // 1. Get project to verify workspace
+    const project = await prisma.project.findUnique({
+      where: { id: data.projectId },
+    });
+    if (!project) throw new Error("Project không tồn tại");
+
+    // 2. Check if user is member (Admin, Manager, Member are all allowed to create)
+    const creator = await prisma.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId: project.workspaceId, userId } },
+    });
+    if (!creator) throw new Error("Bạn không có quyền thực hiện trong workspace này");
+
+    // 3. Check if assignee is in workspace (if provided)
+    if (data.assigneeId) {
+      const assigneeMember = await prisma.workspaceMember.findUnique({
+        where: { workspaceId_userId: { workspaceId: project.workspaceId, userId: data.assigneeId } },
+      });
+      if (!assigneeMember) throw new Error("Assignee không phải là thành viên trong workspace này");
+    }
+
+    // 4. Create task and activity log
+    const task = await prisma.$transaction(async (tx) => {
+      const newTask = await tx.task.create({
+        data: {
+          title: data.title,
+          description: data.description,
+          priority: data.priority,
+          status: data.status,
+          dueDate: data.dueDate ? new Date(data.dueDate) : null,
+          assigneeId: data.assigneeId,
+          projectId: data.projectId,
+          workspaceId: project.workspaceId,
+          createdById: userId,
+        },
+        include: {
+          assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          taskId: newTask.id,
+          userId,
+          actionType: ActivityAction.Created,
+        },
+      });
+
+      return newTask;
+    });
+
+    return task;
+  }
+
+  static async updateTask(taskId: string, userId: string, data: UpdateTaskDto) {
+    const task = await prisma.task.findUnique({
+      where: { id: taskId, deletedAt: null },
+    });
+    if (!task) throw new Error("Task không tồn tại");
+
+    // Verify workspace membership
+    const member = await prisma.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId: task.workspaceId, userId } },
+    });
+    if (!member) throw new Error("Không có quyền truy cập");
+
+    // Only Manager, Creator or Assignee can edit
+    const isManager = member.role === Role.Manager || member.role === Role.Admin;
+    const isCreator = task.createdById === userId;
+    const isAssignee = task.assigneeId === userId;
+    
+    if (!isManager && !isCreator && !isAssignee) {
+      throw new Error("Chỉ người tạo, người được giao, hoặc Quản lý mới có quyền chỉnh sửa");
+    }
+
+    // Check new assignee
+    if (data.assigneeId && data.assigneeId !== task.assigneeId) {
+      const assigneeMember = await prisma.workspaceMember.findUnique({
+        where: { workspaceId_userId: { workspaceId: task.workspaceId, userId: data.assigneeId } },
+      });
+      if (!assigneeMember) throw new Error("Assignee mới không phải là thành viên trong workspace này");
+    }
+
+    const updatedTask = await prisma.$transaction(async (tx) => {
+      const updateData: any = { ...data };
+      if (data.dueDate !== undefined) {
+        updateData.dueDate = data.dueDate ? new Date(data.dueDate) : null;
+      }
+
+      const updated = await tx.task.update({
+        where: { id: taskId },
+        data: updateData,
+        include: {
+          assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        },
+      });
+
+      // Simple implementation of activity logs for status and assign changes
+      const logs = [];
+      if (data.status && data.status !== task.status) {
+        logs.push({
+          taskId,
+          userId,
+          actionType: ActivityAction.StatusChanged,
+          fieldChanged: "status",
+          oldValue: task.status,
+          newValue: data.status,
+        });
+      }
+      if (data.assigneeId !== undefined && data.assigneeId !== task.assigneeId) {
+        logs.push({
+          taskId,
+          userId,
+          actionType: ActivityAction.Assigned,
+          fieldChanged: "assigneeId",
+          oldValue: task.assigneeId,
+          newValue: data.assigneeId || "Unassigned",
+        });
+      }
+      // If we need to log everything we could add Updated action
+      if (logs.length === 0 && Object.keys(data).length > 0) {
+        logs.push({
+          taskId,
+          userId,
+          actionType: ActivityAction.Updated,
+          fieldChanged: "metadata",
+        });
+      }
+
+      if (logs.length > 0) {
+        await tx.activityLog.createMany({ data: logs });
+      }
+
+      return updated;
+    });
+
+    // Check if assignee is still a member for the response
+    const assigneeIsMember = await prisma.workspaceMember.findUnique({
+      where: {
+        workspaceId_userId: {
+          workspaceId: updatedTask.workspaceId,
+          userId: updatedTask.assigneeId || "",
+        },
+      },
+    });
+
+    if (updatedTask.assigneeId && !assigneeIsMember) {
+      updatedTask.assignee = null;
+    }
+
+    return updatedTask;
+  }
+
+  static async deleteTask(taskId: string, userId: string) {
+    const task = await prisma.task.findUnique({
+      where: { id: taskId, deletedAt: null },
+    });
+    if (!task) throw new Error("Task không tồn tại");
+
+    const member = await prisma.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId: task.workspaceId, userId } },
+    });
+    if (!member) throw new Error("Không có quyền truy cập");
+
+    const isManager = member.role === Role.Manager || member.role === Role.Admin;
+    if (!isManager) {
+      throw new Error("Chỉ Quản lý mới có quyền xóa task");
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.task.update({
+        where: { id: taskId },
+        data: { deletedAt: new Date() }
+      });
+      await tx.activityLog.create({
+        data: {
+          taskId,
+          userId,
+          actionType: ActivityAction.Deleted,
+        }
+      });
+    });
+
+    return true;
+  }
+
+  static async getProjectTasks(projectId: string, userId: string) {
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+    });
+    if (!project) throw new Error("Project không tồn tại");
+
+    const member = await prisma.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId: project.workspaceId, userId } },
+    });
+    if (!member) throw new Error("Bạn không có quyền truy cập vào project này");
+
+    const tasks = await prisma.task.findMany({
+      where: { projectId, deletedAt: null },
+      include: {
+        assignee: { 
+          select: { 
+            id: true, 
+            name: true, 
+            email: true, 
+            avatarUrl: true,
+            workspaceMembers: {
+              where: { workspaceId: project.workspaceId },
+              select: { id: true }
+            }
+          } 
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    // Post-process to clear assignee if they are not a member
+    const processedTasks = tasks.map(task => {
+      const isMember = (task.assignee as any)?.workspaceMembers?.length > 0;
+      if (task.assigneeId && !isMember) {
+        return { ...task, assignee: null };
+      }
+      return task;
+    });
+
+    return processedTasks;
+  }
+}
