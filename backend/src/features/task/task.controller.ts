@@ -32,6 +32,39 @@ export class TaskController {
     }
   }
 
+  static async getTeamTasks(req: Request, res: Response) {
+    try {
+      const userId = req.user!.id;
+      const workspaceId = req.query.workspaceId as string;
+
+      if (!workspaceId) {
+        res.status(400).json({ success: false, error: "workspaceId là bắt buộc" });
+        return;
+      }
+
+      const filters = {
+        assigneeId: req.query.assigneeId as string | undefined,
+        projectId: req.query.projectId as string | undefined,
+        priority: req.query.priority as string | undefined,
+        startDate: req.query.startDate as string | undefined,
+        endDate: req.query.endDate as string | undefined,
+        search: req.query.search as string | undefined,
+      };
+
+      // Remove empty string values
+      Object.keys(filters).forEach((key) => {
+        const k = key as keyof typeof filters;
+        if (filters[k] === "") filters[k] = undefined;
+      });
+
+      const tasks = await TaskService.getTeamTasks(userId, workspaceId, filters);
+      res.json({ success: true, data: tasks });
+    } catch (error: any) {
+      const isAuthError = error.message?.includes("quyền");
+      res.status(isAuthError ? 403 : 400).json({ success: false, error: error.message });
+    }
+  }
+
   static async getTaskById(req: Request, res: Response) {
     try {
       const id = req.params.id as string;

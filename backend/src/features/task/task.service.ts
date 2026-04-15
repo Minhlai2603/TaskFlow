@@ -374,6 +374,108 @@ export class TaskService {
     return processedTasks;
   }
 
+  /**
+   * Get all team tasks for a workspace. Only accessible by Admin/Manager.
+   * Supports filtering by assigneeId, projectId, priority, date range, and title search.
+   */
+  static async getTeamTasks(
+    userId: string,
+    workspaceId: string,
+    filters: {
+      assigneeId?: string;
+      projectId?: string;
+      priority?: string;
+      startDate?: string;
+      endDate?: string;
+      search?: string;
+    }
+  ) {
+    // 1. Verify user is a member and has Manager/Admin role
+    const member = await prisma.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId, userId } },
+    });
+
+    if (!member) throw new Error("Bạn không có quyền truy cập workspace này");
+    if (member.role === Role.Member) {
+      throw new Error("Chỉ Quản lý mới có quyền xem Dashboard Team");
+    }
+
+    // 2. Build dynamic where clause
+    const where: any = {
+      workspaceId,
+      deletedAt: null,
+    };
+
+    if (filters.assigneeId) {
+      where.assigneeId = filters.assigneeId;
+    }
+
+    if (filters.projectId) {
+      where.projectId = filters.projectId;
+    }
+
+    if (filters.priority) {
+      where.priority = filters.priority;
+    }
+
+    if (filters.startDate || filters.endDate) {
+      where.dueDate = {};
+      if (filters.startDate) {
+        where.dueDate.gte = new Date(filters.startDate);
+      }
+      if (filters.endDate) {
+        // Include the entire end date day
+        const endDate = new Date(filters.endDate);
+        endDate.setHours(23, 59, 59, 999);
+        where.dueDate.lte = endDate;
+      }
+    }
+
+    if (filters.search && filters.search.trim()) {
+      where.title = {
+        contains: filters.search.trim(),
+        mode: "insensitive",
+      };
+    }
+
+    // 3. Fetch tasks
+    const tasks = await prisma.task.findMany({
+      where,
+      include: {
+        assignee: {
+          select: { id: true, name: true, email: true, avatarUrl: true },
+        },
+        project: {
+          select: { id: true, name: true, color: true, workspaceId: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    // 4. Post-process: mask removed assignees
+    const processedTasks = await Promise.all(
+      tasks.map(async (task) => {
+        if (!task.assigneeId) return task;
+
+        const assigneeMember = await prisma.workspaceMember.findUnique({
+          where: {
+            workspaceId_userId: {
+              workspaceId: task.workspaceId,
+              userId: task.assigneeId,
+            },
+          },
+        });
+
+        if (!assigneeMember) {
+          return { ...task, assignee: null };
+        }
+        return task;
+      })
+    );
+
+    return processedTasks;
+  }
+
   static async getTaskActivities(taskId: string, userId: string) {
     const task = await prisma.task.findUnique({
       where: { id: taskId, deletedAt: null },
