@@ -20,6 +20,18 @@ export class TaskController {
     }
   }
 
+  static async getMyTasks(req: Request, res: Response) {
+    try {
+      const userId = req.user!.id;
+      const filter = (req.query.filter as string) || "ALL";
+
+      const tasks = await TaskService.getMyTasks(userId, filter);
+      res.json({ success: true, data: tasks });
+    } catch (error: any) {
+      res.status(403).json({ success: false, error: error.message });
+    }
+  }
+
   static async getTaskById(req: Request, res: Response) {
     try {
       const id = req.params.id as string;

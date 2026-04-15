@@ -29,6 +29,7 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
     "node-cron": "^4.2.1",
+    "nodemailer": "^8.0.5",
     "resend": "^6.10.0",
     "socket.io": "^4.8.3",
     "zod": "^4.3.6"
@@ -39,6 +40,7 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^25.5.2",
+    "@types/nodemailer": "^8.0.0",
     "prisma": "^6.2.1",
     "tsx": "^4.21.0",
     "typescript": "^6.0.2"

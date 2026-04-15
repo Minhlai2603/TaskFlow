@@ -7,6 +7,7 @@ export const taskRouter = Router();
 taskRouter.use(authMiddleware);
 
 taskRouter.post("/", TaskController.createTask);
+taskRouter.get("/my-tasks", TaskController.getMyTasks);
 taskRouter.get("/:id", TaskController.getTaskById);
 taskRouter.patch("/:id", TaskController.updateTask);
 taskRouter.delete("/:id", TaskController.deleteTask);

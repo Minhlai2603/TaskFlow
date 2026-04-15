@@ -229,7 +229,7 @@ export class WorkspaceService {
         emailSkipped = true;
       }
     } catch (e: any) {
-      console.error("Failed to send email via Resend:", e);
+      console.error("Failed to send email:", e);
       emailFailed = true;
       emailError = e.message;
     }
@@ -287,7 +287,7 @@ export class WorkspaceService {
         emailSkipped = true;
       }
     } catch (e: any) {
-      console.error("Failed to send email via Resend:", e);
+      console.error("Failed to send email:", e);
       emailFailed = true;
       emailError = e.message;
     }

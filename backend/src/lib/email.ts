@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
 if (!process.env.RESEND_API_KEY) {
   console.warn(
@@ -40,11 +41,7 @@ export async function sendInviteEmail({
 
   // ── Production or Valid Key: send real email via Resend ─────────────────────
   try {
-    const { data, error } = await resend.emails.send({
-      from: FROM_EMAIL,
-      to,
-      subject: `${inviterName} đã mời bạn vào workspace ${workspaceName}`,
-      html: `
+    const htmlContent = `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
           <h2>Bạn được mời vào TaskFlow</h2>
           <p><strong>${inviterName}</strong> đã mời bạn tham gia workspace <strong>${workspaceName}</strong> trên TaskFlow.</p>
@@ -59,7 +56,39 @@ export async function sendInviteEmail({
           ">Chấp nhận lời mời</a>
           <p style="color: #666; font-size: 14px;">Link có hiệu lực trong 48 giờ. Nếu bạn không muốn tham gia, hãy bỏ qua email này.</p>
         </div>
-      `,
+      `;
+    const subject = `${inviterName} đã mời bạn vào workspace ${workspaceName}`;
+
+    const provider = process.env.EMAIL_PROVIDER || "resend";
+
+    if (provider === "nodemailer") {
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT) || 465,
+        secure: Number(process.env.SMTP_PORT) === 465,
+        auth: {
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASS,
+        },
+      });
+
+      const info = await transporter.sendMail({
+        from: FROM_EMAIL,
+        to,
+        subject,
+        html: htmlContent,
+      });
+
+      return { id: info.messageId, skipped: false };
+    }
+
+    // Default to Resend
+    if (!resend) throw new Error("RESEND_API_KEY is not configured");
+    const { data, error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to,
+      subject,
+      html: htmlContent,
     });
 
     if (error) {
@@ -68,7 +97,7 @@ export async function sendInviteEmail({
 
     return { id: data?.id, skipped: false };
   } catch (error: any) {
-    console.error("Failed to send email via Resend:", error.message);
+    console.error("Failed to send email:", error.message);
     throw new Error(error.message);
   }
 }

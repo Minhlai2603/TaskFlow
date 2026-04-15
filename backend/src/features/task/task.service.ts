@@ -4,6 +4,60 @@ import { Role, ActivityAction, TaskStatus, NotificationType } from "@prisma/clie
 import { NotificationService } from "../notification/notification.service";
 
 export class TaskService {
+  static async getMyTasks(userId: string, filter: string) {
+    const whereClause: any = {
+      assigneeId: userId,
+      deletedAt: null,
+      status: {
+        not: TaskStatus.Done // PRD: "trừ task đã Done"
+      }
+    };
+
+    if (filter === "TODO") {
+      whereClause.status = TaskStatus.ToDo;
+    } else if (filter === "IN_PROGRESS") {
+      whereClause.status = TaskStatus.InProgress;
+    }
+
+    const tasks = await prisma.task.findMany({
+      where: whereClause,
+      include: {
+        project: { select: { id: true, name: true, color: true, workspaceId: true } }
+      }
+    });
+
+    // PRD Sorting Logic:
+    // "Sắp xếp mặc định: task Overdue (đỏ) lên đầu, sau đó sort by due date tăng dần"
+    // "Task không có due date xuống cuối"
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+
+    const sortedTasks = tasks.sort((a, b) => {
+      const aDue = a.dueDate ? new Date(a.dueDate) : null;
+      const bDue = b.dueDate ? new Date(b.dueDate) : null;
+      
+      const aOverdue = aDue ? aDue < now : false;
+      const bOverdue = bDue ? bDue < now : false;
+
+      // task Overdue (đỏ) lên đầu
+      if (aOverdue && !bOverdue) return -1;
+      if (!aOverdue && bOverdue) return 1;
+
+      // both overdue or both not overdue => sort by due date asc
+      if (aDue && bDue) {
+        return aDue.getTime() - bDue.getTime();
+      }
+      
+      // Task không có due date xuống cuối
+      if (aDue && !bDue) return -1;
+      if (!aDue && bDue) return 1;
+
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    });
+
+    return sortedTasks;
+  }
+
   /**
    * Retrieves a task by ID. Will return null if task is soft-deleted.
    */
