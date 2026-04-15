@@ -1,7 +1,7 @@
-﻿import { Router, Request, Response } from "express";
+import { Router } from "express";
+import { ReportController } from "./report.controller";
+import { authMiddleware } from "../../middleware/auth.middleware";
 
 export const reportRouter = Router();
 
-reportRouter.get("/", (_req: Request, res: Response) => { 
-  res.status(501).json({ success: false, error: "Not implemented yet" }); 
-});
+reportRouter.get("/team-stats", authMiddleware, ReportController.getTeamStats);
