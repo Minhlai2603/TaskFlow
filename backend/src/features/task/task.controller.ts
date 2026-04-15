@@ -133,4 +133,23 @@ export class TaskController {
       res.status(403).json({ success: false, error: error.message });
     }
   }
+
+  static async searchTasks(req: Request, res: Response) {
+    try {
+      const userId = req.user!.id;
+      const workspaceId = req.params.workspaceId as string;
+      const query = (req.query.q as string) || "";
+
+      if (!workspaceId) {
+        res.status(400).json({ success: false, error: "workspaceId là bắt buộc" });
+        return;
+      }
+
+      const tasks = await TaskService.searchTasks(userId, workspaceId, query);
+      res.json({ success: true, data: tasks });
+    } catch (error: any) {
+      const isAuthError = error.message?.includes("quyền");
+      res.status(isAuthError ? 403 : 400).json({ success: false, error: error.message });
+    }
+  }
 }
