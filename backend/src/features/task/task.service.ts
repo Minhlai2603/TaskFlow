@@ -22,7 +22,8 @@ export class TaskService {
     const tasks = await prisma.task.findMany({
       where: whereClause,
       include: {
-        project: { select: { id: true, name: true, color: true, workspaceId: true } }
+        project: { select: { id: true, name: true, color: true, workspaceId: true } },
+        assignee: { select: { id: true, name: true, email: true, avatarUrl: true } }
       }
     });
 
@@ -352,20 +353,29 @@ export class TaskService {
             name: true,
             email: true,
             avatarUrl: true,
-            workspaceMembers: {
-              where: { workspaceId: project.workspaceId },
-              select: { id: true }
-            }
           }
         },
       },
       orderBy: { createdAt: "desc" },
     });
 
+    // Get all unique assignee IDs
+    const assigneeIds = Array.from(new Set(tasks.map(t => t.assigneeId).filter(Boolean))) as string[];
+    
+    // Fetch all memberships for these assignees in the current workspace
+    const memberships = await prisma.workspaceMember.findMany({
+      where: {
+        workspaceId: project.workspaceId,
+        userId: { in: assigneeIds }
+      },
+      select: { userId: true }
+    });
+    
+    const validAssigneeIds = new Set(memberships.map(m => m.userId));
+
     // Post-process to clear assignee if they are not a member
     const processedTasks = tasks.map(task => {
-      const isMember = (task.assignee as any)?.workspaceMembers?.length > 0;
-      if (task.assigneeId && !isMember) {
+      if (task.assigneeId && !validAssigneeIds.has(task.assigneeId)) {
         return { ...task, assignee: null };
       }
       return task;
@@ -452,26 +462,25 @@ export class TaskService {
       orderBy: { createdAt: "desc" },
     });
 
-    // 4. Post-process: mask removed assignees
-    const processedTasks = await Promise.all(
-      tasks.map(async (task) => {
-        if (!task.assigneeId) return task;
+    // 4. Post-process: efficient bulk membership check
+    const assigneeIds = Array.from(new Set(tasks.map(t => t.assigneeId).filter(Boolean))) as string[];
+    
+    const memberships = await prisma.workspaceMember.findMany({
+      where: {
+        workspaceId,
+        userId: { in: assigneeIds }
+      },
+      select: { userId: true }
+    });
+    
+    const validAssigneeIds = new Set(memberships.map(m => m.userId));
 
-        const assigneeMember = await prisma.workspaceMember.findUnique({
-          where: {
-            workspaceId_userId: {
-              workspaceId: task.workspaceId,
-              userId: task.assigneeId,
-            },
-          },
-        });
-
-        if (!assigneeMember) {
-          return { ...task, assignee: null };
-        }
-        return task;
-      })
-    );
+    const processedTasks = tasks.map(task => {
+      if (task.assigneeId && !validAssigneeIds.has(task.assigneeId)) {
+        return { ...task, assignee: null };
+      }
+      return task;
+    });
 
     return processedTasks;
   }
@@ -548,26 +557,25 @@ export class TaskService {
       orderBy: { updatedAt: "desc" },
     });
 
-    // 4. Post-process: mask removed assignees
-    const processedTasks = await Promise.all(
-      tasks.map(async (task) => {
-        if (!task.assigneeId) return task;
+    // 4. Post-process: efficient bulk membership check
+    const assigneeIds = Array.from(new Set(tasks.map(t => t.assigneeId).filter(Boolean))) as string[];
+    
+    const memberships = await prisma.workspaceMember.findMany({
+      where: {
+        workspaceId,
+        userId: { in: assigneeIds }
+      },
+      select: { userId: true }
+    });
+    
+    const validAssigneeIds = new Set(memberships.map(m => m.userId));
 
-        const assigneeMember = await prisma.workspaceMember.findUnique({
-          where: {
-            workspaceId_userId: {
-              workspaceId: task.workspaceId,
-              userId: task.assigneeId,
-            },
-          },
-        });
-
-        if (!assigneeMember) {
-          return { ...task, assignee: null };
-        }
-        return task;
-      })
-    );
+    const processedTasks = tasks.map(task => {
+      if (task.assigneeId && !validAssigneeIds.has(task.assigneeId)) {
+        return { ...task, assignee: null };
+      }
+      return task;
+    });
 
     return processedTasks;
   }
