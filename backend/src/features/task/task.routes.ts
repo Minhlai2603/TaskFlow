@@ -9,6 +9,7 @@ taskRouter.use(authMiddleware);
 taskRouter.post("/", TaskController.createTask);
 taskRouter.get("/my-tasks", TaskController.getMyTasks);
 taskRouter.get("/team", TaskController.getTeamTasks);
+taskRouter.get("/search-global", TaskController.searchGlobalTasks);
 taskRouter.get("/search/:workspaceId", TaskController.searchTasks);
 taskRouter.get("/:id", TaskController.getTaskById);
 taskRouter.patch("/:id", TaskController.updateTask);

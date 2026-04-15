@@ -571,4 +571,74 @@ export class TaskService {
 
     return processedTasks;
   }
+
+  /**
+   * Search tasks by title across ALL workspaces the user is a member of.
+   */
+  static async searchGlobalTasks(userId: string, query: string) {
+    // 1. Get all workspace IDs the user belongs to
+    const memberships = await prisma.workspaceMember.findMany({
+      where: { userId },
+      select: { workspaceId: true },
+    });
+
+    const workspaceIds = memberships.map((m) => m.workspaceId);
+    if (workspaceIds.length === 0) return [];
+
+    // 2. Validate query
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) return [];
+
+    // 3. Search: Split query into words and match ALL words (AND) 
+    // against title, description, project name, or assignee name.
+    const words = trimmedQuery.split(/\s+/).filter(Boolean);
+    
+    const tasks = await prisma.task.findMany({
+      where: {
+        workspaceId: { in: workspaceIds },
+        deletedAt: null,
+        AND: words.map((word) => ({
+          OR: [
+            { title: { contains: word, mode: "insensitive" } },
+            { description: { contains: word, mode: "insensitive" } },
+            { project: { name: { contains: word, mode: "insensitive" } } },
+            { assignee: { name: { contains: word, mode: "insensitive" } } },
+          ],
+        })),
+      },
+      include: {
+        project: {
+          select: { id: true, name: true, color: true },
+        },
+        assignee: {
+          select: { id: true, name: true, avatarUrl: true },
+        },
+      },
+      take: 15, // Increase limit slightly for global search
+      orderBy: { updatedAt: "desc" },
+    });
+
+    // 4. Post-process: mask removed assignees
+    const processedTasks = await Promise.all(
+      tasks.map(async (task) => {
+        if (!task.assigneeId) return task;
+
+        const assigneeMember = await prisma.workspaceMember.findUnique({
+          where: {
+            workspaceId_userId: {
+              workspaceId: task.workspaceId,
+              userId: task.assigneeId,
+            },
+          },
+        });
+
+        if (!assigneeMember) {
+          return { ...task, assignee: null };
+        }
+        return task;
+      })
+    );
+
+    return processedTasks;
+  }
 }

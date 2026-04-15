@@ -152,4 +152,16 @@ export class TaskController {
       res.status(isAuthError ? 403 : 400).json({ success: false, error: error.message });
     }
   }
+
+  static async searchGlobalTasks(req: Request, res: Response) {
+    try {
+      const userId = req.user!.id;
+      const query = (req.query.q as string) || "";
+
+      const tasks = await TaskService.searchGlobalTasks(userId, query);
+      res.json({ success: true, data: tasks });
+    } catch (error: any) {
+      res.status(400).json({ success: false, error: error.message });
+    }
+  }
 }
