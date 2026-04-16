@@ -5,8 +5,18 @@ import { NotificationService } from "../notification/notification.service";
 
 export class TaskService {
   static async getMyTasks(userId: string, filter: string) {
+    // 1. Get all active workspace memberships for the user
+    const memberships = await prisma.workspaceMember.findMany({
+      where: { userId },
+      select: { workspaceId: true },
+    });
+    
+    const workspaceIds = memberships.map((m) => m.workspaceId);
+    if (workspaceIds.length === 0) return [];
+
     const whereClause: any = {
       assigneeId: userId,
+      workspaceId: { in: workspaceIds },
       deletedAt: null,
       status: {
         not: TaskStatus.Done // PRD: "trừ task đã Done"

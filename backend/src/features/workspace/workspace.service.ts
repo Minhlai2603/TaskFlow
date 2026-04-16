@@ -1,12 +1,13 @@
 import { prisma } from "../../lib/prisma";
 import { sendInviteEmail } from "../../lib/email";
 import { Role } from "@prisma/client";
+import { SocketService } from "../notification/socket.service";
 import crypto from "crypto";
-import { 
-  CreateWorkspaceInput, 
-  UpdateWorkspaceInput, 
-  InviteMemberInput, 
-  BulkInviteMemberInput, 
+import {
+  CreateWorkspaceInput,
+  UpdateWorkspaceInput,
+  InviteMemberInput,
+  BulkInviteMemberInput,
   UpdateMemberRoleInput,
   AcceptInviteInput
 } from "./workspace.schema";
@@ -212,7 +213,7 @@ export class WorkspaceService {
 
     const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3000";
     const inviteUrl = `${FRONTEND_URL}/invite?token=${token}`;
-    
+
     let emailFailed = false;
     let emailSkipped = false;
     let emailError = "";
@@ -224,7 +225,7 @@ export class WorkspaceService {
         workspaceName: invite.workspace.name,
         inviteUrl,
       }) as any;
-      
+
       if (emailResult?.skipped) {
         emailSkipped = true;
       }
@@ -253,7 +254,7 @@ export class WorkspaceService {
   }
 
   static async resendInvitation(invId: string) {
-    const invite = await prisma.inviteToken.findUnique({ 
+    const invite = await prisma.inviteToken.findUnique({
       where: { id: invId },
       include: {
         workspace: { select: { name: true } },
@@ -270,7 +271,7 @@ export class WorkspaceService {
 
     const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3000";
     const inviteUrl = `${FRONTEND_URL}/invite?token=${updatedInvite.token}`;
-    
+
     let emailFailed = false;
     let emailSkipped = false;
     let emailError = "";
@@ -329,7 +330,7 @@ export class WorkspaceService {
   static async acceptInvite(userId: string, token: string) {
     const invite = await this.checkInviteToken(token);
 
-    return await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       // Check if already a member
       let member = await tx.workspaceMember.findUnique({
         where: {
@@ -362,7 +363,7 @@ export class WorkspaceService {
       });
 
       // Send notification to the user who invited
-      await tx.notification.create({
+      const notification = await tx.notification.create({
         data: {
           userId: invite.invitedById,
           type: "InviteAccepted",
@@ -371,8 +372,12 @@ export class WorkspaceService {
         }
       });
 
-      return member;
+      return { member, notification };
     });
+
+    SocketService.emitNotification(invite.invitedById, result.notification);
+
+    return result.member;
   }
 
   static async rejectInvite(token: string) {
