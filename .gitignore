@@ -1,15 +1,51 @@
+# ─── DEPENDENCIES ──────────────────────────────
 node_modules/
-.next/
+.pnp
+.pnp.js
+
+# ─── ENVIRONMENT VARIABLES ──────────────────────
+# Bỏ qua tất cả file .env ở mọi nơi
 .env
 .env.local
-.vercel
-*.log
-.DS_Store
-coverage/
+.env.development.local
+.env.test.local
+.env.production.local
+
+# ─── CACHE & BUILD OUTPUT (FRONTEND & BACKEND) ──
+.next/
+out/
+build/
 dist/
-backend/.env
-backend/node_modules
-backend/prisma/migrations
-backend/.gitignore
+.vercel/
+
+# ─── LOGS & DEBUG ───────────────────────────────
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# ─── OS & EDITOR FILES ──────────────────────────
+.DS_Store
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ─── MISC ───────────────────────────────────────
+coverage/
 .agents/
 skills-lock.json
+*.pem
+
+# ─── TYPESCRIPT & NEXT.JS EXTRAS ────────────────
+*.tsbuildinfo
+next-env.d.ts
+
+# ─── PRISMA GENERATED ───────────────────────────
+/backend/generated/prisma
+/backend/prisma
+/docs/
